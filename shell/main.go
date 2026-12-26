@@ -19,7 +19,7 @@ import (
 var page []byte
 
 const fixed = "127.0.0.1:47814"
-const version = "mycel 7"
+const version = "mycel 8"
 
 func browsers() []string {
 	if b := os.Getenv("MYCEL_BROWSER"); b != "" {
