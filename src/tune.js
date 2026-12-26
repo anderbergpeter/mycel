@@ -1,7 +1,7 @@
 // Picks the graphics level from measured frame times. Level -1 is the emergency level.
 // Everything is slow the first while after loading, so what is measured then is never held against a level.
 export class Tune{
- constructor(level,top=2,warm=25){Object.assign(this,{level,top,warm,cap:top,t:0,n:0,s:0,ok:0,try:null,hold:0,capT:1e9,wait:90,rest:60});}
+ constructor(level,top=2,warm=25){Object.assign(this,{level,top,warm,cap:top,t:0,n:0,s:0,ok:0,try:null,hold:0,capT:1e9,wait:25,rest:60});}
  skip(){this.n=-20;this.s=0;}
  // returns a new level or null
  add(sec){this.t+=sec;if(++this.n<=0)return null;this.s+=sec;if(this.s<1.6||this.n<24)return null;const m=this.s/this.n*1000;this.n=-8;this.s=0;return this.judge(m);}
