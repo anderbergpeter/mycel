@@ -70,7 +70,13 @@ export function buildWorld(gfx,q){
  {const n=250,g=new THREE.PlaneGeometry(W,W,n,n);g.rotateX(-Math.PI/2);const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,height(p.getX(i),p.getZ(i)));
  const vs=`varying vec3 vP;void main(){vec3 p=living(position);vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
  const fs=`varying vec3 vP;uniform vec4 uRings[6];uniform vec4 uRingC[6];uniform vec4 uRich[7];
- float H(vec2 p){return texture2D(uNoise,p*.045).r*1.0+texture2D(uNoise,p*.17).r*.42+texture2D(uNoise,p*.61).g*.13;}
+ float H(vec2 p){float h=texture2D(uNoise,p*.17).r*.42;
+ #ifdef LITE
+ return h*1.35;
+ #else
+ return h+texture2D(uNoise,p*.045).r+texture2D(uNoise,p*.61).g*.13;
+ #endif
+ }
  void main(){vec2 p=vP.xz;vec3 V=normalize(cameraPosition-vP);float t=uTime;
   vec2 wq=(texture2D(uNoise,p*.021+vec2(t*.0022,0.)).rg-.5)*7.*(.35+.65*uTrip);vec2 pw=p+wq*.45;
   vec4 L=lifeAt(p);vec4 n1=texture2D(uNoise,p*.045),n2=texture2D(uNoise,p*.17),n3=texture2D(uNoise,p*.61);
@@ -116,7 +122,7 @@ export function buildWorld(gfx,q){
  const free=(x,z,m)=>!ROCKS.some(R=>Math.hypot(R.x-x,R.z-z)<R.r+m)&&!BURROWS.some(b=>Math.hypot(b.x-x,b.z-z)<4.6)&&Math.hypot(x-HEART.x,z-HEART.z)>4.4;
  for(let k=0;k<4;k++){const L=[];const N=[150,170,120,190][k]*q.veg|0;let g=0;
   while(L.length<N&&g++<9000){const a=r()*6.283,d=Math.sqrt(r())*39,x=Math.cos(a)*d,z=Math.sin(a)*d;if(fbm(x*.11+k*9,z*.11,2)<.5||!free(x,z,.2))continue;const s=(.24+r()*r()*.52)*(k===3?1.25:1);L.push([[x,height(x,z)-.06,z,s],[r()*6.28,(r()-.5)*.35,(r()-.5)*.35,1],[r(),k*.17+r()*.12,0,1],[0,0,1,0]]);}
-  g=0;const M=L.length+[85,75,45,60][k];while(L.length<M&&g++<9000){const a=r()*6.283,d=39.5+r()*20,x=Math.cos(a)*d,z=Math.sin(a)*d;if((z>31&&Math.abs(x)<34)||!free(x,z,.5)||tr.some(t=>Math.hypot(t[0][0]-x,t[0][2]-z)<4.5))continue;const s=(.8+r()*r()*3.4)*(k===3?.7:1);L.push([[x,height(x,z)-.12,z,s],[r()*6.28,(r()-.5)*.2,(r()-.5)*.2,1],[r(),k*.17+r()*.12,1,.85],[0,0,1,0]]);w.lights.push([x,z,s*3.6,k*.17+r()*.12,.55+s*.16]);}
+  g=0;const M=L.length+([85,75,45,60][k]*(q.ring||1)|0);while(L.length<M&&g++<9000){const a=r()*6.283,d=39.5+r()*20,x=Math.cos(a)*d,z=Math.sin(a)*d;if((z>31&&Math.abs(x)<34)||!free(x,z,.5)||tr.some(t=>Math.hypot(t[0][0]-x,t[0][2]-z)<4.5))continue;const s=(.8+r()*r()*3.4)*(k===3?.7:1);L.push([[x,height(x,z)-.12,z,s],[r()*6.28,(r()-.5)*.2,(r()-.5)*.2,1],[r(),k*.17+r()*.12,1,.85],[0,0,1,0]]);w.lights.push([x,z,s*3.6,k*.17+r()*.12,.55+s*.16]);}
   stat(G.envMushroom(k),L,uberEnv,uberEnvD);}
  // ---- leaf litter, twigs and pebbles ----
  {const mk=(N,rm,f)=>{const L=[];let g=0;while(L.length<N&&g++<N*20){const a=r()*6.283,d=Math.sqrt(r())*rm,x=Math.cos(a)*d,z=Math.sin(a)*d;if(!free(x,z,-.2))continue;L.push(f(x,z));}return L;};

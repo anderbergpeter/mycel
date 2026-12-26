@@ -55,11 +55,23 @@ vec4 TG(vec2 u,vec2 g1,vec2 g2){u=u*512.+.5;vec2 i=floor(u),f=u-i;f=f*f*f*(f*(f*
 struct S{float h,scale,vein,fib;};
 S skin(float a,vec2 da,float l,vec2 dl,float root,float lo){S s;vec2 X=vec2(da.x,dl.x),Y=vec2(da.y,dl.y);
  #define N4(fa,fl) TG(vec2(a*fa,l*fl),vec2(X.x*fa,X.y*fl),vec2(Y.x*fa,Y.y*fl))
+ 
+ #ifdef LITE
+ float w=.5;vec4 A=N4(4.,.085),C=N4(21.,.55);float fib=A.g*.70+C.r*.52;
+ #else
  float w=N4(2.,.21).r;vec4 A=N4(4.,.085),B=N4(9.,.23),C=N4(21.,.55),E=N4(47.,1.3);
  float fib=A.g*.46+B.g*.34+C.r*.26+E.r*.16;
+ #endif
+
  vec2 q=vec2(a*(root>.5?1.:2.),l*(root>.5?.17:.30)+w*.05);vec2 gq=vec2(root>.5?1.:2.,root>.5?.17:.30);float cell=TG(q,X*gq,Y*gq).b;
  float pl=smoothstep(.02,.42,cell);s.scale=pl*lo;s.fib=fib;
- vec2 g3=vec2(1.,.105);float v1=TG(vec2(a,l*.105)+w*.035,X*g3,Y*g3).b;vec2 g4=vec2(3.,.31);float v2=TG(vec2(a*3.,l*.31)+w*.06,X*g4,Y*g4).b;
+ vec2 g3=vec2(1.,.105);float v1=TG(vec2(a,l*.105)+w*.035,X*g3,Y*g3).b;
+ #ifdef LITE
+ float v2=1.;
+ #else
+ vec2 g4=vec2(3.,.31);float v2=TG(vec2(a*3.,l*.31)+w*.06,X*g4,Y*g4).b;
+ #endif
+
  s.vein=pow(smoothstep(.12,.0,v1),1.6)+.40*pow(smoothstep(.13,.0,v2),1.6);
  s.h=fib*1.05+s.scale*(.20+.12*C.r)-.42*smoothstep(.10,.0,v1)-.10*smoothstep(.12,.0,v2);return s;}
 // value plus its true slope towards the next pixel right and up

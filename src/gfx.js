@@ -1,6 +1,7 @@
 // Rendering pipeline: shadow, coloured light field, HDR scene, AO + volumetric fog, particles, bokeh, tracers, bloom, grade
 import * as THREE from 'three';
 import {COMMON,LIGHTING,W} from './glsl.js';
+import {PHONE} from './lite.js';
 import {HEART,fbm,vnoise,rng,height} from './terrain.js';
 const v2=(x,y)=>new THREE.Vector2(x,y);
 export const U={uPhase:{value:0},uSway:{value:.12},uTime:{value:0},uBeat:{value:0},uTrip:{value:1},uKick:{value:0},uHueShift:{value:0},uLife:{value:null},uHeight:{value:null},uLight:{value:null},uNoise:{value:null},uNoise3:{value:null},
@@ -24,13 +25,13 @@ export function bakeHeight(){const n=384,d=new Uint16Array(n*n*4);for(let j=0;j<
 
 export class Gfx{
  constructor(canvas){
-  const R=this.R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,depth:true});R.autoClear=false;R.outputColorSpace=THREE.LinearSRGBColorSpace;R.toneMapping=THREE.NoToneMapping;
+  const R=this.R=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false,depth:true});R.autoClear=false;canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;});R.outputColorSpace=THREE.LinearSRGBColorSpace;R.toneMapping=THREE.NoToneMapping;
   THREE.ColorManagement.enabled=false;R.info.autoReset=false;
   this.scene=new THREE.Scene();this.scene.matrixWorldAutoUpdate=true;this.fx=new THREE.Scene();this.lightScene=new THREE.Scene();
   this.cam=new THREE.PerspectiveCamera(36,1,.5,260);this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.quad.frustumCulled=false;this.qs=new THREE.Scene();this.qs.add(this.quad);this.qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   U.uNoise.value=bakeNoise();U.uNoise3.value=bakeNoise3();U.uHeight.value=bakeHeight();
   const H=THREE.HalfFloatType,L=THREE.LinearFilter,N=THREE.NearestFilter;this.H=H;
-  this.shadowRT=new THREE.WebGLRenderTarget(2048,2048,{minFilter:N,magFilter:N,depthTexture:new THREE.DepthTexture(2048,2048,THREE.UnsignedIntType)});this.shadowRT.depthTexture.minFilter=this.shadowRT.depthTexture.magFilter=N;U.uShadow.value=this.shadowRT.depthTexture;
+  const SM=PHONE?1024:2048;this.shadowRT=new THREE.WebGLRenderTarget(SM,SM,{minFilter:N,magFilter:N,depthTexture:new THREE.DepthTexture(SM,SM,THREE.UnsignedIntType)});this.shadowRT.depthTexture.minFilter=this.shadowRT.depthTexture.magFilter=N;U.uShadow.value=this.shadowRT.depthTexture;
   this.sc=new THREE.OrthographicCamera(-58,58,52,-52,1,190);const md=U.uMoonDir.value;this.sc.position.copy(md).multiplyScalar(95);this.sc.lookAt(0,0,-4);this.sc.updateMatrixWorld();U.uShadowM.value.multiplyMatrices(this.sc.projectionMatrix,this.sc.matrixWorldInverse.copy(this.sc.matrixWorld).invert());
   this.lightRT=new THREE.WebGLRenderTarget(512,512,{type:H,minFilter:L,magFilter:L,depthBuffer:false});U.uLight.value=this.lightRT.texture;
   {const x=R.getContext(),e=x.getExtension('WEBGL_debug_renderer_info');const n=String(x.getParameter(e?e.UNMASKED_RENDERER_WEBGL:x.RENDERER));const m=n.match(/ANGLE \([^,]*,\s*([^,(]*)/);this.gpu=(m?m[1]:n).replace(/ Direct3D.*| vs_.*/,'').trim();this.soft=/swiftshader|basic render|llvmpipe|software/i.test(n);}
@@ -45,7 +46,13 @@ export class Gfx{
    // march where the fog lives: skip empty air above it
    float t0=0.;if(d.y<0.&&uCam.y>13.)t0=(uCam.y-13.)/-d.y;t0=min(t0,L);float ds=(L-t0)/n;vec3 acc=vec3(0);float T=1.;float mu=dot(d,uMoonDir);float ph=.16+.95*pow(max(mu*.5+.5,0.),5.);
    for(int i=0;i<40;i++){if(i>=uSteps)break;float t=t0+(float(i)+j)*ds;vec3 p=uCam+d*t;float g=groundH(p.xz);float h=max(0.,p.y-g);
-    vec3 q=p*vec3(.045,.075,.045);float n3=texture(uNoise3,q+vec3(uTime*.008,-uTime*.006,uTime*.005)).r*.65+texture(uNoise3,q*2.7-uTime*.011).r*.35;
+    vec3 q=p*vec3(.045,.075,.045);
+#ifdef LITE
+ float n3=texture(uNoise3,q*1.5+vec3(uTime*.008,-uTime*.006,uTime*.005)).r;
+#else
+ float n3=texture(uNoise3,q+vec3(uTime*.008,-uTime*.006,uTime*.005)).r*.65+texture(uNoise3,q*2.7-uTime*.011).r*.35;
+#endif
+
     float R=length(p.xz);float den=(.019*exp(-h*.36)*smoothstep(.28,.75,n3)*2.1+.0035*exp(-h*.045)+.013*smoothstep(38.,66.,R)*exp(-h*.05));
     vec4 q4=uShadowM*vec4(p,1.);vec3 s=q4.xyz*.5+.5;float sh=(s.x<0.||s.y<0.||s.x>1.||s.y>1.)?1.:step(s.z-.0015,texture2D(uShadow,s.xy).r);sh*=moonCookie(p);
     vec3 lf=texture2D(uLight,fuv(p.xz)).rgb;vec3 amb=mix(vec3(.014,.007,.040),pal(hueField(p.xz)+.5)*.022,.55*uTrip)*uAmb;
@@ -85,10 +92,10 @@ export class Gfx{
  rt(w,h,o={}){return new THREE.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:this.H,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,...o});}
  size(w,h){this.w=w;this.h=h;const s=this.q.scale;this.R.setPixelRatio(1);this.R.setSize(w,h,false);const W2=Math.round(w*s),H2=Math.round(h*s);this.rw=W2;this.rh=H2;for(const k of['rtS','rtC','rtH','rtA','rtF','rtD','rtD2','rtM','rtL'])this[k]&&this[k].dispose();for(const m of this.mips)m.dispose();if(this.rtS?.depthTexture)this.rtS.depthTexture.dispose();
   const dt=new THREE.DepthTexture(W2,H2,THREE.UnsignedIntType);dt.minFilter=dt.magFilter=THREE.NearestFilter;this.rtS=this.rt(W2,H2,{depthBuffer:true,depthTexture:dt,samples:this.q.msaa});this.rtC=this.rt(W2,H2);this.rtM=this.rt(W2,H2);this.rtL=this.rt(w,h,{type:THREE.UnsignedByteType});const a=W2/2,b=H2/2;this.rtF=this.rt(a,b);this.rtA=this.rt(a,b,{type:THREE.UnsignedByteType});this.rtH=this.rt(a,b);this.rtD=this.rt(a,b);
-  this.mips=[];for(let i=1;i<=6;i++)this.mips.push(this.rt(W2>>i,H2>>i));this.cam.aspect=w/h;this.cam.updateProjectionMatrix();}
+  this.mips=[];for(let i=1;i<=6;i++)this.mips.push(this.rt(W2>>i,H2>>i));{const a=w/h;this.cam.aspect=a;this.cam.fov=a>=1.25?36:Math.min(62,2*Math.atan(Math.tan(Math.PI/10)*1.25/a)*180/Math.PI);}this.cam.updateProjectionMatrix();}
  blit(m,t){this.quad.material=m;this.R.setRenderTarget(t);this.R.render(this.qs,this.qc);}
  // meshes with a userData.dm are drawn in the shadow map with that material
- render(dt){const R=this.R,P=this.P,c=this.cam;this.frame++;P.uFrame.value=this.frame;R.info.reset();
+ render(dt){if(this.lost)return;const R=this.R,P=this.P,c=this.cam;this.frame++;P.uFrame.value=this.frame;R.info.reset();
   R.setRenderTarget(this.lightRT);R.setClearColor(0,1);R.clear();R.render(this.lightScene,this.qc);
   const sw=[];c.updateMatrixWorld();const F=(this.F||(this.F=new THREE.Frustum())).setFromProjectionMatrix((this.FM||(this.FM=new THREE.Matrix4())).multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)),BS=this.BS||(this.BS=new THREE.Sphere());this.scene.traverse(o=>{if(!o.isMesh)return;if(o.userData.dm&&o.visible&&o.userData.reach){BS.copy(o.geometry.boundingSphere);BS.radius+=o.userData.reach;if(!F.intersectsSphere(BS)){sw.push([o,null,true]);o.visible=false;return;}}if(o.userData.dm){sw.push([o,o.material]);o.material=o.userData.dm;}else{sw.push([o,null,o.visible]);o.visible=false;}});
   if(this.frame%this.q.shadowEvery===0||this.frame<4){R.setRenderTarget(this.shadowRT);R.clear();R.render(this.scene,this.sc);}for(const[o,m,v]of sw){if(m)o.material=m;else o.visible=v;}

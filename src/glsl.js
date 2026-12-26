@@ -1,6 +1,8 @@
 // Shared shader code: living displacement, coloured light field, psychedelic palette
 export const W=140;
-export const COMMON=/*glsl*/`
+import {LITE,PHONE} from './lite.js';
+export const COMMON=(LITE?'#define LITE\n':'')+`#define SMAP ${PHONE?'1024.':'2048.'}
+`+/*glsl*/`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define W 140.0
 uniform float uPhase,uSway,uTime,uBeat,uTrip,uKick,uHueShift;
@@ -30,9 +32,16 @@ export const LIGHTING=/*glsl*/`
 uniform sampler2D uShadow;uniform mat4 uShadowM;uniform vec3 uMoonDir,uMoonCol;uniform float uAmb;
 float lum(vec3 c){return dot(c,vec3(.3,.55,.15));}
 float shadowAt(vec3 P,vec3 N){vec4 q=uShadowM*vec4(P+N*.12,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;
- float r=0.;float an=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.067,.0058))))*6.28;float px=1.7/2048.;
+ float r=0.;float an=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.067,.0058))))*6.28;float px=1.7/SMAP;
+ #ifdef LITE
+ {vec2 e=vec2(px*.75);return .25*(step(s.z-.0016,textureLod(uShadow,s.xy+e,0.).r)+step(s.z-.0016,textureLod(uShadow,s.xy-e,0.).r)+step(s.z-.0016,textureLod(uShadow,s.xy+vec2(e.x,-e.y),0.).r)+step(s.z-.0016,textureLod(uShadow,s.xy+vec2(-e.x,e.y),0.).r));}
+ #endif
  for(int i=0;i<6;i++){float a=an+float(i)*2.4;float l=sqrt((float(i)+.5)/6.)*px*1.6;r+=step(s.z-.0012,textureLod(uShadow,s.xy+vec2(cos(a),sin(a))*l,0.).r);}return r/6.;}
-float moonCookie(vec3 P){vec2 q=P.xz-uMoonDir.xz/uMoonDir.y*P.y;float n=texture2D(uNoise,q*.017+uTime*.0012).r+.35*(texture2D(uNoise,q*.05-uTime*.002).r-.5);return smoothstep(.40,.60,n);}
+float moonCookie(vec3 P){vec2 q=P.xz-uMoonDir.xz/uMoonDir.y*P.y;float n=texture2D(uNoise,q*.017+uTime*.0012).r;
+ #ifndef LITE
+ n+=.35*(texture2D(uNoise,q*.05-uTime*.002).r-.5);
+ #endif
+ return smoothstep(.40,.60,n);}
 vec3 shade(vec3 P,vec3 N,vec3 V,vec3 alb,float gloss,float sss,vec3 emis,float irid){
  float g=groundH(P.xz),h=max(0.,P.y-g);vec2 uv=fuv(P.xz);float e=1.1/W;
  vec3 l0=texture2D(uLight,uv).rgb;
