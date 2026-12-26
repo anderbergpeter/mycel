@@ -1,20 +1,22 @@
 import * as THREE from 'three';
-import {Gfx,U} from './gfx.js';import {buildWorld,Life} from './world.js';import {View,palJS,pulseJS} from './view.js';import {Sim,TYPES,FOES} from './sim.js';import {Sound} from './audio.js';import TITLE from './title.json';import {PHONE,LITE} from './lite.js';import {height,HEART,BURROWS} from './terrain.js';
+import {Gfx,U} from './gfx.js';import {buildWorld,Life} from './world.js';import {View,palJS,pulseJS} from './view.js';import {Sim,TYPES,FOES} from './sim.js';import {Sound} from './audio.js';import TITLE from './title.json';import {PHONE,LITE} from './lite.js';import {Tune} from './tune.js';import {height,HEART,BURROWS} from './terrain.js';
 const $=s=>document.querySelector(s),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e;};
 const Q=new URLSearchParams(location.search),TEST=Q.has('test');
 let cfg={trip:100,m:70,s:80,q:'auto',diff:1,best:0,sway:12};try{Object.assign(cfg,JSON.parse(localStorage.getItem('mycel')||'{}'));}catch(e){}
 const save=()=>{try{localStorage.setItem('mycel',JSON.stringify(cfg));}catch(e){}};
 // mp = millions of pixels drawn, cv = largest canvas in millions of pixels
+let tune=new Tune(1);
 const QL=PHONE?[{mp:.42,cv:1.3,top:1,msaa:0,fog:8,ao:0,dof:0},{mp:.72,cv:1.7,top:1,msaa:0,fog:10,ao:0,dof:0},{mp:1.15,cv:2.3,top:1,msaa:0,fog:14,ao:1,dof:1},{mp:2,cv:3.4,top:1,msaa:0,fog:20,ao:1,dof:1}]
- :[{mp:1.3,cv:2.1,top:1,msaa:2,fog:LITE?10:12,ao:0,dof:0},{mp:2.3,cv:2.4,top:1,msaa:2,fog:LITE?14:18,ao:1,dof:1},{mp:3.7,cv:3.7,top:1,msaa:4,fog:26,ao:1,dof:1},{mp:10,cv:8.3,top:1.25,msaa:4,fog:38,ao:1,dof:1}];
-const gfx=new Gfx($('#gl'));const veg=TEST?+(Q.get('veg')||1):PHONE?.34:LITE?.6:cfg.q==='0'?.5:1;let touch=PHONE,crawled=false;
+ :LITE?[{mp:1.1,cv:2.1,top:1,msaa:0,fog:10,ao:0,dof:0},{mp:1.8,cv:2.4,top:1,msaa:0,fog:12,ao:1,dof:1},{mp:2.3,cv:3.2,top:1,msaa:2,fog:14,ao:1,dof:1},{mp:5,cv:6,top:1,msaa:4,fog:26,ao:1,dof:1}]
+ :[{mp:1.3,cv:2.1,top:1,msaa:2,fog:12,ao:0,dof:0},{mp:2.3,cv:2.4,top:1,msaa:2,fog:18,ao:1,dof:1},{mp:3.7,cv:3.7,top:1,msaa:4,fog:26,ao:1,dof:1},{mp:10,cv:8.3,top:1.25,msaa:4,fog:38,ao:1,dof:1}];
+const gfx=new Gfx($('#gl'));const veg=TEST?+(Q.get('veg')||1):PHONE?.34:LITE?.75:cfg.q==='0'?.5:1;let touch=PHONE,crawled=false;
 const life=new Life(),world=buildWorld(gfx,{veg,ring:PHONE?.6:1}),view=new View(world,life),snd=new Sound();
 let sim=new Sim(1),state='menu',speed=1,paused=false,tool=null,sel=null,linkA=null,hover=null,mouse={x:innerWidth/2,y:innerHeight/2,g:null,over:false},shift=false,mt=0,netV=-1,intro=0;
 const ui={bars:[],nextBurrows:[],kick:0,hurt:0};
 const PACE=.68,CLOCK=.30; // whole world moves on a slow swell
 const cam={x:HEART.x,z:HEART.z-3,d:30,yaw:0,pitch:.86,tx:0,tz:4,td:40,tyaw:0,tpitch:.90};
 let auto=2,over=$('#over'),oc=over.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);
-function applyQ(i){auto=i;Object.assign(gfx.q,QL[i]);crawled=false;gfx.q.shadowEvery=PHONE?3:2;{const k=[.35,.65,1,1][i];for(const[g,n]of world.moss)g.instanceCount=n*k|0;world.spores[0].instanceCount=world.spores[1]*k|0;}if(TEST){gfx.q.msaa=+(Q.get('msaa')||0);gfx.q.scale=+(Q.get('scale')||1);gfx.q.fog=+(Q.get('fog')||22);}resize();}
+function applyQ(l){const i=Math.max(0,l);auto=i;Object.assign(gfx.q,QL[i]);crawled=l<0;if(crawled)gfx.q.msaa=0;gfx.q.shadowEvery=PHONE?3:2;{const k=[.35,.65,1,1][i];for(const[g,n]of world.moss)g.instanceCount=n*k|0;world.spores[0].instanceCount=world.spores[1]*k|0;}if(TEST){gfx.q.msaa=+(Q.get('msaa')||0);gfx.q.scale=+(Q.get('scale')||1);gfx.q.fog=+(Q.get('fog')||22);}resize();}
 function resize(){dpr=TEST&&!PHONE?1:Math.min(devicePixelRatio||1,2);const w=Math.max(200,innerWidth*dpr),h=Math.max(200,innerHeight*dpr);const q=gfx.q,cap=Math.min(1,Math.sqrt(q.cv*1e6/(w*h))),W=w*cap|0,H=h*cap|0;if(!TEST||PHONE)q.scale=Math.min(q.top,Math.sqrt(q.mp*(crawled?.5:1)*1e6/(W*H)));gfx.size(W,H);over.width=innerWidth*dpr;over.height=innerHeight*dpr;}
 addEventListener('resize',resize);applyQ(cfg.q==='auto'?(gfx.soft&&!TEST?0:PHONE?1:2):+cfg.q);
 // ---------- UI ----------
@@ -41,7 +43,7 @@ const APP=Q.has('app');if(APP){setInterval(()=>fetch('/ping').catch(()=>{}),4000
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&state==='play')b.blur();});$('#mfs').onclick=$('#sfs').onclick=fs;
 let pWas=false;const openSet=()=>{pWas=paused;if(state==='play')paused=true;$('#squit').classList.toggle('hide',state!=='play');$('#set').classList.remove('hide');},closeSet=()=>{$('#set').classList.add('hide');paused=pWas;save();};$('#oset').onclick=$('#mset').onclick=openSet;$('#sclose').onclick=closeSet;$('#squit').onclick=()=>{paused=false;toMenu();};
 for(const[id,k]of[['#s_trip','trip'],['#s_sway','sway'],['#s_m','m'],['#s_s','s']]){const i=$(id);i.value=cfg[k];const f=()=>{cfg[k]=+i.value;i.nextElementSibling.textContent=i.value+' %';snd.vol={m:cfg.m/100,s:cfg.s/100};snd.setVol();};i.oninput=f;f();}
-const qB=()=>document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on',b.dataset.q===String(cfg.q)));document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{cfg.q=b.dataset.q;qB();applyQ(cfg.q==='auto'?(PHONE?1:2):+cfg.q);perf.n=0;perf.s=0;perf.ok=0;perf.top=2;});qB();
+const qB=()=>document.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on',b.dataset.q===String(cfg.q)));document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{cfg.q=b.dataset.q;qB();applyQ(cfg.q==='auto'?(PHONE?1:2):+cfg.q);tune=new Tune(PHONE?1:2,2,tune.t>25?0:25);});qB();
 document.querySelectorAll('[data-d]').forEach(b=>{const on=()=>document.querySelectorAll('[data-d]').forEach(c=>c.classList.toggle('on',+c.dataset.d===cfg.diff));b.onclick=()=>{cfg.diff=+b.dataset.d;on();save();};on();});
 // ---------- input ----------
 const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
@@ -102,7 +104,7 @@ function thumbs(LIST=ORDER,cb=(t,u)=>{bts[t].querySelector('img').src=u;}){const
  for(const t of LIST){const b=world.tower[t],m=b.mesh,pa=m.parent;b.begin();b.add([0,Y,0,1],[.5,0,0,1],[.3,-1,1,1],[0,0,1,0]);b.end();sc.add(m);const H={heart:2.75,knut:.75,naring:.8,spor:1.35,dim:1.3,blixt:1.45,puff:1.15}[t],D={heart:22,knut:5.4,naring:6.6,spor:8.2,dim:8.4,blixt:8.6,puff:8}[t];c.position.set(0,Y+H+D*.33,D);c.lookAt(0,Y+H,0);c.updateMatrixWorld();gfx.R.setRenderTarget(rt);gfx.R.setClearColor(0,0);gfx.R.clear();gfx.R.render(sc,c);gfx.blit(tone,rb);gfx.R.readRenderTargetPixels(rb,0,0,n*2,n*2,buf);const cn=document.createElement('canvas');cn.width=cn.height=n;const x=cn.getContext('2d'),im=x.createImageData(n,n);for(let j=0;j<n;j++)for(let i=0;i<n;i++){let r=[0,0,0,0];for(const[a,b2]of[[0,0],[1,0],[0,1],[1,1]]){const o=((n*2-1-(j*2+b2))*n*2+i*2+a)*4;const al=buf[o+3]>0?1:0;r[3]+=al;for(let k=0;k<3;k++)r[k]+=al*buf[o+k];}const o=(j*n+i)*4;for(let k=0;k<3;k++)im.data[o+k]=r[3]?r[k]/r[3]:0;im.data[o+3]=r[3]/4*255;}x.putImageData(im,0,0);cb(t,cn.toDataURL());pa.add(m);b.begin();b.end();}
  U.uAmb.value=amb;U.uTrip.value=tr;rt.dispose();rb.dispose();gfx.R.setClearColor(0,1);}
 // ---------- loop ----------
-const perf={n:0,s:0,fps:0,ok:0,top:2};let lt=0,tT=0,swell=0,beatS=0,dtS=1/60;
+const perf={fps:0};let lt=0,tT=0,swell=0,beatS=0,dtS=1/60;
 function camera(dt){const k=1-Math.exp(-dt*(TP.size?16:intro>0?.9:6));if(state==='menu'){mt+=dt;const a=mt*.022+.55;const D=17.5+2.5*Math.sin(mt*.04);const f=new THREE.Vector3(HEART.x+Math.sin(a)*D,0,HEART.z+Math.cos(a)*D);f.y=height(f.x,f.z)+3.4+1.3*Math.sin(mt*.05);gfx.cam.position.copy(f);const rx=Math.cos(a),rz=-Math.sin(a);if(innerWidth<innerHeight*.9){gfx.cam.position.x+=Math.sin(a)*3;gfx.cam.position.z+=Math.cos(a)*3;gfx.cam.lookAt(HEART.x,-2.2,HEART.z);}else gfx.cam.lookAt(HEART.x-rx*4.6,4.4,HEART.z-rz*4.6);cam.d=30;cam.x=HEART.x;cam.z=HEART.z;cam.pitch=.35;cam.yaw=a;cam.tyaw=0;gfx.P.uFocus.value=D;if(window.G&&G.camO){const c=G.camO;gfx.cam.position.set(c[0],c[1],c[2]);gfx.cam.lookAt(c[3],c[4],c[5]);gfx.P.uFocus.value=Math.hypot(c[0]-c[3],c[1]-c[4],c[2]-c[5]);}return;}
  intro=Math.max(0,intro-dt*.2);const s=dt*cam.d*.85,c=Math.cos(cam.yaw),n=Math.sin(cam.yaw);let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),mz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);cam.tx=Math.max(-36,Math.min(36,cam.tx+(mx*c+mz*n)*s));cam.tz=Math.max(-38,Math.min(34,cam.tz+(mz*c-mx*n)*s));
  cam.x+=(cam.tx-cam.x)*k;cam.z+=(cam.tz-cam.z)*k;cam.d+=(cam.td-cam.d)*k;let dy=cam.tyaw-cam.yaw;if(intro>.5)dy=Math.atan2(Math.sin(dy),Math.cos(dy));cam.yaw+=dy*k;cam.pitch+=(cam.tpitch-cam.pitch)*k;const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);const sh=view.shake*.5;camT+=dt;const t=camT;const br=U.uTrip.value*.6*(.2+.8*U.uSway.value)*Math.min(1,cam.d/30);
@@ -120,10 +122,10 @@ function bench(){const g=gfx.R.getContext(),px=new Uint8Array(4);const go=()=>{c
  const test=()=>{const t=performance.now();let n=0;let w=0;while(n++<40&&performance.now()-t<450)w=go();if(w>90)return w;const a=[];for(let i=0;i<7;i++)a.push(go());return a.sort((x,y)=>x-y)[2];};if(gfx.soft){applyQ(0);crawl();return;}let m=test();if(m>90){applyQ(0);crawl();return;}while(m>13.5&&auto>0){applyQ(m>50?0:auto-1);m=test();}if(m>32)crawl();}
 function crawl(){if(crawled)return;crawled=true;gfx.q.msaa=0;resize();}
 function loop(now){requestAnimationFrame(loop);const raw=(now-lt)/1000;lt=now;const cl=Math.min(.05,Math.max(.001,raw));dtS+=(cl-dtS)*.12;const dt=dtS;if(raw<.5)perf.fps+=((1/Math.max(raw,.001))-perf.fps)*.03;fpsT-=raw;if(fpsT<0){fpsT=.7;$('#fps').innerHTML=`${Math.round(perf.fps)} bilder per sekund, ${['Låg','Mellan','Hög','Ultra'][auto]}${LITE?' (lätt)':''}, ${gfx.rw} × ${gfx.rh}<br>${gfx.soft?'<b style="color:var(--red)">Webbläsaren använder inte grafikkortet. Slå på maskinvaruacceleration i webbläsarens inställningar.</b>':'Grafikkort '+gfx.gpu}`;}frame(dt);gfx.render(dt);if(state==='play')hud(dt);overlay(dt);
- if(cfg.q==='auto'&&!document.hidden&&raw<.5){perf.n++;perf.s+=raw;if(perf.n>=120){const m=perf.s/perf.n*1000;if(m>21){perf.ok=0;if(auto>0){perf.top=Math.min(perf.top,auto-1);applyQ(m>50?0:auto-1);}else if(m>34)crawl();}else if(m<17.6&&auto<perf.top&&!crawled&&++perf.ok>=3){perf.ok=0;applyQ(auto+1);}perf.n=0;perf.s=0;}}}
+ if(cfg.q==='auto'&&!document.hidden&&raw<.5){const l=tune.add(raw);if(l!==null)applyQ(l);}}
 gfx.P.uFade.value=1;
 if(TEST){window.G={get sim(){return sim;},begin,cam,view,life,gfx,U,cfg,ui,world,frame,hud,overlay,thumbs,set tool(t){pick(t);},mouse,select,adv(sec,dt=.05){for(let t=0;t<sec;t+=dt)frame(dt);},shot(){gfx.render(.05);hudT=0;if(state==='play')hud(.01);overlay(.01);}};frame(.03);gfx.render(.03);thumbs();$('#load').remove();document.title='ready';}
-else{setTimeout(()=>{frame(.016);gfx.render(.016);thumbs();if(cfg.q==='auto')bench();$('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),1200);perf.n=-60;requestAnimationFrame(t=>{lt=t;loop(t);});},60);}
+else{setTimeout(()=>{frame(.016);gfx.render(.016);thumbs();if(cfg.q==='auto')bench();$('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),1200);tune=new Tune(crawled?-1:auto);tune.skip();requestAnimationFrame(t=>{lt=t;loop(t);});},60);}
 addEventListener('beforeunload',save);
 document.addEventListener('visibilitychange',()=>{if(TEST)return;const c=snd.c;if(document.hidden){save();if(state==='play'&&!paused)setSp(0);if(c)c.suspend();}else if(c)c.resume();});
 addEventListener('pointerdown',()=>{if(snd.c&&snd.c.state!=='running')snd.c.resume();},true);
