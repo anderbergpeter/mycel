@@ -4,7 +4,7 @@ Ett psykedeliskt tower defense-spel i en levande svampskog. Du är nätverket un
 
 **[Spela här](https://anderbergpeter.github.io/mycel/)**
 
-Spelet är gjort för dator med mus och tangentbord och kräver ett grafikkort som klarar WebGL 2. Det har pulserande färger och ljus. Dra ner trippens styrka i inställningarna om du är känslig.
+Spelet går att spela på dator och i mobilen. Öppna länken i Safari, Chrome eller Edge. Det kräver WebGL 2. Det har pulserande färger och ljus. Dra ner trippens styrka i inställningarna om du är känslig.
 
 ## Kontroller
 
@@ -19,6 +19,15 @@ Spelet är gjort för dator med mus och tangentbord och kräver ett grafikkort s
 | Mellanslag | Puls |
 | N | Släpp fram nästa våg |
 | F11 | Helskärm |
+
+| I mobilen | |
+|---|---|
+| Ett finger | Flytta kameran |
+| Nyp | Zooma |
+| Vrid två fingrar | Vrid kameran |
+| Två fingrar upp eller ner | Luta kameran |
+| Tryck på en växt | Uppgradera eller ta bort |
+| Välj en växt, dra den på plats och tryck på Plantera | Bygg |
 
 ## Bygga
 
